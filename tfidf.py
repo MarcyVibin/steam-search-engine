@@ -1,59 +1,34 @@
-# pip install pandas numpy scikit-learn nltk duckdb pyarrow
-# Imports
+"""Manual search with tfidf, the index is built by build_index
+
+    uv run tfidf.py
+
+"""
+
 import joblib
-import duckdb
-import pyarrow
 import numpy as np
-import pandas as pd
 import re
-import sys
 from functools import lru_cache
 from pathlib import Path
 from nltk.stem import SnowballStemmer
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 
+from build_index import DATA
 
-# Settings
-DATA_DIR = Path("steam_search_data")         # everything is stored here
-RAW_FILE = DATA_DIR / "raw_games.parquet"    # the downloaded rows (3 columns)
-INDEX_FILE = DATA_DIR / "index.joblib"       # the trained TF-IDF index
-HF_TOKEN = "your token here"
-DL_LIMIT = 1000
-
+# the path of the TF-IDF index
+INDEX_FILE = DATA / "index.joblib"
 # Text preprocessing: lowercase -> tokenize -> stop-word removal -> stemming
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 _stemmer = SnowballStemmer("english")
+
 
 # speed up to cache same words
 @lru_cache(maxsize=None)
 def _stem(word):
     return _stemmer.stem(word)
 
-
 def preprocess(text):
     return [_stem(t) for t in TOKEN_RE.findall(text.lower())
             if t not in ENGLISH_STOP_WORDS]
-
-
-# Data downloading: n top rows by "Peak CCU", queried remotely (no full download needed)
-def load_data(top_n=DL_LIMIT, token=None):
-    con = duckdb.connect()
-    if token:
-        try:
-            safe = token.replace("'", "''")
-            #todo put line here for login without secred
-        except duckdb.Error as err:
-            print(f"Warning: could not register the Hugging Face token ({err}).")
-
-    limit = "" if top_n is None else f"LIMIT {int(top_n)}"
-    df = con.sql(f"""
-        SELECT AppID, Name, "About the game"
-        FROM 'hf://datasets/FronkonGames/steam-games-dataset@~parquet/default/train/*.parquet'
-        ORDER BY "Peak CCU" DESC
-        {limit}
-    """).df()
-    if df.empty: print("Warning: No games downloaded")
-    return df.dropna(subset=["Name", "About the game"], how="all").reset_index(drop=True)
 
 
 # TF-IDF SearchEngine. train() computes it, save()/load() persist it, search() queries it.
@@ -85,7 +60,7 @@ class SearchEngine:
     def save(self, path=INDEX_FILE):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        # pickle/joblib can cause problems when vectorizer with own preprocess gets imported by web app, so temporarely set params to default (todo check if applies to us)
+        # pickle/joblib can cause problems when vectorizer with own preprocess gets imported by web app, so temporarely set params to default (check if applies to us)
         self.vectorizer.set_params(analyzer="word")
         try:
             joblib.dump({"vectorizer": self.vectorizer, "index": self.index,
@@ -120,33 +95,29 @@ class SearchEngine:
         result["score"] = scores[top]
         return result
 
+# raises exception if index isnt built
+@lru_cache(maxsize=1)
+def get_engine():
+    if not INDEX_FILE.exists():
+        raise SystemExit("No TF-IDF index found - run build_index.py first")
+    return SearchEngine.load()
 
-
-#download + build the TF-IDF index + save everything locally (once)
-#redownload=True fetches the online data again, else only rebuilds index.
-def build(top_n=DL_LIMIT, token=HF_TOKEN, redownload=False):
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    if redownload or not RAW_FILE.exists():
-        print(f"Downloading the top {top_n} games by Peak CCU ...")
-        df = load_data(top_n=top_n, token=token)
-        df.to_parquet(RAW_FILE)
-    else:
-        print(f"Using the data already saved in {RAW_FILE}")
-        df = pd.read_parquet(RAW_FILE)
-
-    print(f"Building the TF-IDF index for {len(df)} games ...")
-    engine = SearchEngine.train(df)
+# called in build_index.py
+def build_tfidf(games):
+    print(f"Building the TF-IDF index for {len(games)} games ...")
+    engine = SearchEngine.train(games)
     engine.save()
-    print(f"Saved to {DATA_DIR}/  ({engine.index.shape[1]} terms)")
+    print(f"Saved to {INDEX_FILE}/  ({engine.index.shape[1]} terms)")
+    print("Building the TF-IDF index completed")
     return engine
 
+def search_tfidf(query, k=10):
+    engine = get_engine()
+    return engine.search(query, k)["AppID"].tolist()
 
-#load the saved index (or creates new one) and answer queries
+# only run this file directly to test tfidf with prebuilt index
 def main():
-    if not INDEX_FILE.exists():
-        print("No local index found - building it once ...")
-        build()
-    engine = SearchEngine.load()
+    engine = get_engine()
     print(f"Loaded index: {engine.index.shape[0]} games, {engine.index.shape[1]} terms.")
 
     while True:
@@ -160,24 +131,6 @@ def main():
         for rank, row in enumerate(results.itertuples(), start=1):
             print(f"{rank:>2}. {row.Name}  https://store.steampowered.com/app/{row.AppID}  score={row.score:.3f}")
 
-"""
+
 if __name__ == "__main__":
-    if "build" in sys.argv[1:]:
-        build(redownload="--redownload" in sys.argv)
-    else:
-        main()
-"""
-
-
-# ---------- Connection to the study: server.py imports READY and search_tfidf ----------
-from build_index import DATA
-
-READY = True  # False: the page shows a test notice and answers are saved with demo = true
-
-# Same games as SBERT, so the comparison is fair. build() and load_data() are not used here.
-engine = SearchEngine.train(pd.read_parquet(DATA / "games.parquet"))
-
-
-def search_tfidf(query, k):
-    """Return the AppIDs of the k best games, best first. Fewer if fewer games match."""
-    return engine.search(query, k)["AppID"].tolist()
+    main()

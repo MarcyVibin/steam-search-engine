@@ -1,55 +1,42 @@
-"""Step 2: the search server and the study website.
+"""The search server and the study website.
 
     uv run server.py      then open http://localhost:8000
 
-Needs the files made by build_index.py. Study answers go to data/answers.db (SQLite).
+Needs the files made by build_index.py. Study answers go to data/answers.db
 """
+
 import json
 import os
 import sqlite3
-import threading
 import time
 from contextlib import closing
 from typing import Annotated, Literal
 
-import numpy as np
-import pandas as pd
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sentence_transformers import SentenceTransformer
 
-from build_index import DATA, MODEL, ROOT, WEIGHTS, load_vectors
-from tfidf import READY as TFIDF_READY, search_tfidf
+from build_index import DATA, ROOT, WEIGHTS
+from tfidf import get_engine, search_tfidf
+from transformer_search import load_index, search_sbert
 
-games = pd.read_parquet(DATA / "games.parquet")
-embeddings = load_vectors()  # one fused vector per game, see WEIGHTS in build_index.py
-if len(games) != len(embeddings):
-    raise SystemExit("games.parquet and the vectors don't match. Run build_index.py again.")
-print("Field weights:", WEIGHTS, flush=True)
-if not TFIDF_READY:
-    print("TF-IDF is still a placeholder: its list is random and answers are saved as demo.", flush=True)
+
+# tfidf and transformer must have the same game dict
+games, _, _ = load_index()
+if (get_engine().meta["AppID"].tolist() != games["AppID"].tolist()):
+    raise SystemExit("TF-IDF index and games.parquet dont match - run build_index.py")
+
 games_by_id = games.set_index("AppID", drop=False)
-model = SentenceTransformer(MODEL, device="cpu")  # one short query at a time doesn't need a GPU
-model_lock = threading.Lock()  # requests run in parallel threads, the model should not
+print(f"{len(games)} games loaded. Field weights: {WEIGHTS}")
 
 ANSWERS = DATA / "answers.db"
 with closing(sqlite3.connect(ANSWERS)) as db, db:
     db.execute("CREATE TABLE IF NOT EXISTS answers (id TEXT PRIMARY KEY, answer TEXT NOT NULL)")
 
 
-def search(query, k):
-    """The k games whose vectors point in the direction closest to the query's."""
-    with model_lock:
-        q = model.encode_query(query, normalize_embeddings=True, show_progress_bar=False)
-    scores = embeddings @ q  # same as 0.7 * (description @ q) + 0.2 * (tags @ q) + ...
-    best = np.argsort(-scores)[:k]
-    return games.iloc[best]
-
-
-def for_website(results):
+def for_website(appids):
     return [
         {
             "appid": int(game["AppID"]),
@@ -58,7 +45,7 @@ def for_website(results):
             "tags": game["Tags"],
             "description": game["About the game"][:600],
         }
-        for _, game in results.iterrows()
+        for _, game in games_by_id.loc[appids].iterrows()
     ]
 
 
@@ -106,12 +93,12 @@ def website():
 @app.post("/search")
 def search_games(request: SearchRequest):
     start = time.perf_counter()
-    sbert = search(request.query, request.k)
+    sbert = search_sbert(request.query, request.k)
     middle = time.perf_counter()
-    tfidf = games_by_id.loc[search_tfidf(request.query, request.k)]
+    tfidf = search_tfidf(request.query, request.k)
     end = time.perf_counter()
     print(f"SBERT took {(middle - start) * 1000:.0f} ms, TF-IDF {(end - middle) * 1000:.0f} ms", flush=True)
-    return {"tfidf": for_website(tfidf), "sbert": for_website(sbert), "tfidf_ready": TFIDF_READY}
+    return {"tfidf": for_website(tfidf), "sbert": for_website(sbert), "tfidf_ready": True} # TODO: was soll tfidf_ready sein?
 
 
 @app.post("/results", status_code=204)

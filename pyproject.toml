@@ -12,14 +12,12 @@ dependencies = [
     "fastapi",
     "uvicorn",
     "duckdb>=2.0.1",
+    "joblib>=1.6.0",
 ]
 
 [tool.uv.sources]
 # Windows PC: GPU version, for building the index. Linux server: much smaller CPU version.
-torch = [
-  { index = "pytorch-cu130", marker = "sys_platform == 'win32'" },
-  { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
-]
+torch = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
