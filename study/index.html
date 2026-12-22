@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Steam game search study</title>
+<style>
+:root {
+  --mist: #e3e9f0;
+  --paper: #ffffff;
+  --ink: #1a2850;
+  --soft: #51607d;
+  --line: #b9c5d4;
+  --mark: #ffcd38;
+  --alert: #a8201a;
+  --head: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif;
+  --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--mist); color: var(--ink); font: 1rem/1.5 var(--body); }
+main { max-width: 70rem; margin: 0 auto; padding: 2.5rem 1.25rem 5rem; }
+.narrow { max-width: 38rem; }
+h1, h2 { font-family: var(--head); line-height: 1.12; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 700; }
+h2 { font-size: 1.5rem; font-weight: 600; }
+h1:focus { outline: none; }
+p { margin: 0 0 1rem; }
+h1 + p { margin-top: 1rem; }
+ul { padding-left: 1.2rem; margin: 0 0 1.5rem; }
+li + li { margin-top: .35rem; }
+a { color: inherit; text-underline-offset: .18em; }
+.soft { color: var(--soft); }
+.error { color: var(--alert); font-weight: 600; margin: .75rem 0; }
+.error:empty { display: none; }
+
+button {
+  font: 600 1.05rem/1.2 var(--body); color: var(--paper); background: var(--ink);
+  border: 2px solid var(--ink); border-radius: 6px; padding: .8rem 1.4rem; cursor: pointer;
+}
+button:hover { background: #2a3d74; }
+button:disabled { opacity: .55; cursor: progress; }
+button.quiet { background: transparent; color: var(--ink); }
+button.quiet:hover { background: var(--paper); }
+button.text { background: none; border: 0; padding: .2rem 0; font-size: .875rem; color: var(--ink); text-decoration: underline; text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid #2f6fde; outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 1rem; }
+
+.demo { background: var(--ink); color: var(--paper); padding: .6rem 1.25rem; text-align: center; font-size: .9375rem; }
+.progress { margin-bottom: 2rem; }
+.steps { display: flex; gap: 4px; margin-top: .4rem; max-width: 20rem; }
+.steps i { flex: 1; height: 8px; background: var(--line); }
+.steps i.done { background: var(--ink); }
+.steps i.now { background: var(--mark); }
+
+textarea {
+  width: 100%; min-height: 7rem; font: 1.2rem/1.45 var(--body); color: var(--ink);
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; padding: .9rem 1rem; resize: vertical;
+}
+label.field { display: block; font-weight: 600; margin: 1.5rem 0 .5rem; }
+
+h1.query { font: 600 clamp(1.3rem, 3vw, 1.8rem)/1.25 var(--head); overflow-wrap: anywhere; }
+/* Two columns at every width: stacking the lists would favour whichever came first. */
+.lists { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 1.75rem; align-items: start; }
+.lists h2 { margin-bottom: .75rem; }
+.lists ol { list-style: none; margin: 0; padding: 0; }
+.game { background: var(--paper); border-radius: 4px; overflow: hidden; margin: 0 0 .9rem; }
+.game .info { padding: .75rem .9rem .6rem; }
+.top { display: grid; grid-template-columns: 11.5rem 1fr; }
+.pic { background: var(--line); aspect-ratio: 460 / 215; width: 100%; align-self: start; }
+.pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.name { font-weight: 700; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+.tags { font-size: .875rem; line-height: 1.35; color: var(--soft); margin: .3rem 0 0; }
+.desc { font-size: .9375rem; line-height: 1.45; margin: 0; overflow-wrap: anywhere; }
+.desc.short { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.links { display: flex; flex-wrap: wrap; column-gap: 1.1rem; font-size: .875rem; align-items: center; margin-top: .3rem; }
+.links a { padding: .2rem 0; }
+input[type=radio] { width: 1.2rem; height: 1.2rem; accent-color: var(--ink); margin: 0; flex: none; }
+.empty { background: var(--paper); padding: 1.25rem; border-radius: 4px; }
+fieldset { border: 0; padding: 0; margin: 2rem 0 0; min-width: 0; }
+legend { font: 600 1.5rem/1.15 var(--head); padding: 0; margin-bottom: .75rem; }
+.choice { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+.choice label {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; text-align: center;
+  min-height: 5.5rem; padding: .75rem .5rem; background: var(--paper); font-weight: 600; line-height: 1.25; cursor: pointer;
+}
+.choice label:hover { background: #f1f4f8; }
+.choice label:has(:checked) { background: var(--mark); }
+
+@media (max-width: 56rem) {
+  .top { grid-template-columns: 1fr; }
+}
+@media (max-width: 36rem) {
+  main { padding: 1.5rem .75rem 4rem; }
+  .lists { gap: .6rem; }
+  .game .info { padding: .6rem .6rem .5rem; }
+}
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<main id="app"></main>
+<noscript><p style="padding:1.25rem">This study needs JavaScript. Turn it on and reload the page.</p></noscript>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ settings
+   The backend is server.py. It has two JSON endpoints:
+
+   POST {apiUrl}/search    receives {query, k}
+     returns {"tfidf": [game, ...], "sbert": [game, ...], "tfidf_ready": true}, best match first
+     tfidf_ready false: that list is a placeholder, so the page says so and marks answers as demo
+     game = {appid, name, image, tags, description}   tags: list or comma-separated text
+   POST {apiUrl}/results   receives one finished comparison (see saveRound)
+     returns any 2xx status once it is stored. The same id can arrive twice; keep one.
+*/
+const CONFIG = {
+  // true:  testing. Shows which model made each list and marks answers as demo.
+  // false: the real study. Lists are only called A and B. SET THIS BEFORE INVITING PEOPLE.
+  dev: true,
+  // "."  the page is served by server.py itself (opened as a file, it falls back to demo mode)
+  // "https://..."  the server runs somewhere else
+  // ""   demo mode: random games, nothing is sent
+  apiUrl: ".",
+  resultsPerList: 5,      // games shown per list
+  searchesPerType: 3,     // each participant does this many mood AND this many feature searches
+  contact: ""             // shown on the first page, e.g. a group email address
+};
+/* ------------------------------------------------------------------------- */
+
+const MODEL_NAMES = { tfidf: "TF-IDF", sbert: "SBERT" };
+const TYPES = {
+  vibe: {
+    title: "Search by mood",
+    help: "Describe the feeling or atmosphere you want from a game, rather than its genre or features."
+  },
+  feature: {
+    title: "Search by features",
+    help: "Describe what the game should be or have: its genre, setting or features."
+  }
+};
+const API = CONFIG.apiUrl.replace(/\/+$/, "");
+const DEMO = !API || (API === "." && location.protocol === "file:");
+const KEY = "steam-study:v2:" + (DEMO ? "demo" : API) + ":";
+const app = document.getElementById("app");
+
+/* ---------- storage: progress survives a reload, answers wait here until sent ---------- */
+function load(name, fallback) {
+  try { return JSON.parse(localStorage.getItem(KEY + name)) || fallback; }
+  catch { return fallback; }
+}
+function store(name, value) {
+  try { localStorage.setItem(KEY + name, JSON.stringify(value)); }
+  catch { /* storage blocked: the study still works, but a reload starts over */ }
+}
+function randomId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+}
+const coin = () => crypto.getRandomValues(new Uint8Array(1))[0] < 128;
+
+function newSession() {
+  const order = coin() ? ["vibe", "feature"] : ["feature", "vibe"];
+  const plan = [];
+  for (let i = 0; i < CONFIG.searchesPerType; i++) plan.push(...order);
+  return { participant: randomId(), plan, round: 0, screen: "intro", draft: "", current: null };
+}
+let state = load("session", null) || newSession();
+let outbox = load("outbox", []);
+const save = () => store("session", state);
+
+/* ---------- small DOM helper; text always goes in as text, never as HTML ---------- */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el) el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  el.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
+  return el;
+}
+function show(...nodes) {
+  app.replaceChildren(...nodes.filter(Boolean));
+  window.scrollTo(0, 0);
+  const title = app.querySelector("h1");
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+}
+function go(screen) { state.screen = screen; save(); render(); }
+function progress() {
+  return h("div", { className: "progress" },
+    "Search " + (state.round + 1) + " of " + state.plan.length,
+    h("div", { className: "steps", "aria-hidden": "true" },
+      state.plan.map((_, i) => h("i", { className: i < state.round ? "done" : i === state.round ? "now" : "" }))));
+}
+
+/* ---------- screens ---------- */
+function render() {
+  ({ intro, query: queryScreen, compare, done })[state.screen]();
+}
+
+function intro() {
+  const n = CONFIG.searchesPerType;
+  show(h("div", { className: "narrow" },
+    h("h1", {}, "Help us compare two ways to search for Steam games"),
+    h("p", {}, "You describe a game you would like to play. Two search engines each suggest a list, and you pick the better one."),
+    h("ul", {},
+      h("li", {}, "You will do " + 2 * n + " searches: " + n + " by mood and " + n + " by features."),
+      h("li", {}, "Write your searches in English, in your own words."),
+      h("li", {}, "There are no wrong answers. You don't need to know the games.")),
+    h("h2", {}, "What we store"),
+    h("p", { style: "margin-top:.5rem" }, "We store your searches, your answers, how long each answer took, and a random ID. We don't ask for your name, so please don't type personal details into a search. Game pictures load from Steam's servers."),
+    h("p", {}, "Taking part is voluntary. You can close the page at any time; answers you have already saved are kept.",
+      CONFIG.contact ? " Questions? Contact " + CONFIG.contact + "." : ""),
+    h("div", { className: "actions" }, h("button", { onclick: () => go("query") }, "Agree and start"))));
+}
+
+function queryScreen() {
+  const type = TYPES[state.plan[state.round]];
+  const error = h("p", { className: "error", role: "alert" });
+  const status = h("p", { className: "soft", role: "status" });
+  const input = h("textarea", {
+    id: "q", maxLength: 300, value: state.draft, "aria-describedby": "help",
+    oninput: () => { state.draft = input.value; save(); },
+    onkeydown: e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } }
+  });
+  const button = h("button", { type: "submit" }, "Search");
+  const form = h("form", {
+    onsubmit: async e => {
+      e.preventDefault();
+      if (button.disabled) return;
+      const text = input.value.trim().replace(/\s+/g, " ");
+      error.textContent = "";
+      if (text.length < 3) { error.textContent = "Describe the game you are looking for first."; input.focus(); return; }
+      button.disabled = input.readOnly = true;
+      status.textContent = "Searching…";
+      const slow = setTimeout(() => { status.textContent = "The search server is starting up. This can take a minute or two."; }, 6000);
+      try {
+        const found = await search(text);
+        if (!found.tfidf.length && !found.sbert.length) throw new Error("No games found. Try describing it differently.");
+        const sides = coin() ? ["tfidf", "sbert"] : ["sbert", "tfidf"];
+        state.current = { id: randomId(), query: text, sides, found, preference: null, shownAt: Date.now() };
+        go("compare");
+      } catch (err) {
+        error.textContent = err.message;
+        status.textContent = "";
+        button.disabled = input.readOnly = false;
+      } finally { clearTimeout(slow); }
+    }
+  },
+    h("label", { className: "field", htmlFor: "q" }, "What are you looking for?"),
+    input, error,
+    h("div", { className: "actions" }, button), status);
+  show(progress(), h("div", { className: "narrow" }, h("h1", {}, type.title), h("p", { id: "help" }, type.help), form));
+}
+
+function gameCard(game) {
+  const long = game.description.length > 130;
+  const desc = h("p", { className: "desc" + (long ? " short" : "") }, game.description);
+  const more = long && h("button", {
+    type: "button", className: "text", "aria-expanded": "false", "aria-label": "Read more about " + game.name,
+    onclick: () => {
+      const open = !desc.classList.toggle("short");
+      more.textContent = open ? "Read less" : "Read more";
+      more.setAttribute("aria-label", more.textContent + " about " + game.name);
+      more.setAttribute("aria-expanded", String(open));
+    }
+  }, "Read more");
+  const pic = h("div", { className: "pic" });
+  if (game.image) pic.append(h("img", { alt: "", src: game.image, onerror: e => e.target.remove() }));
+  return h("li", { className: "game" },
+    h("div", { className: "top" }, pic,
+      h("div", { className: "info" },
+        h("p", { className: "name" }, game.name),
+        game.tags.length > 0 && h("p", { className: "tags" }, game.tags.slice(0, 5).join(", ")))),
+    h("div", { className: "info" }, desc,
+      h("div", { className: "links" }, more,
+        h("a", { href: "https://store.steampowered.com/app/" + game.appid + "/", target: "_blank", rel: "noopener noreferrer", "aria-label": "See " + game.name + " on Steam (opens a new tab)" }, "See on Steam"))));
+}
+
+function compare() {
+  const cur = state.current;
+  const error = h("p", { className: "error", role: "alert" });
+  const option = (value, text) => h("label", {},
+    h("input", { type: "radio", name: "pref", value, checked: cur.preference === value, onchange: () => { cur.preference = value; save(); } }), text);
+  const listName = i => "List " + "AB"[i] + (CONFIG.dev ? " (" + MODEL_NAMES[cur.sides[i]] + ")" : "");
+  const column = (_, i) => h("section", { "aria-label": listName(i) },
+    h("h2", {}, listName(i)),
+    cur.found[cur.sides[i]].length
+      ? h("ol", {}, cur.found[cur.sides[i]].map(gameCard))
+      : h("p", { className: "empty" }, "This search found no games."));
+  const form = h("form", {
+    onchange: () => { error.textContent = ""; },
+    onsubmit: e => {
+      e.preventDefault();
+      if (!cur.preference) {
+        error.textContent = "Choose which list is better, or “About the same”.";
+        form.querySelector("[name=pref]").focus();
+        return;
+      }
+      saveRound();
+    }
+  },
+    h("div", { className: "lists" }, cur.sides.map(column)),
+    h("fieldset", {}, h("legend", {}, "Which list is better for your search?"),
+      h("div", { className: "choice" }, option("left", listName(0)), option("tie", "About the same"), option("right", listName(1)))),
+    error,
+    h("div", { className: "actions" }, h("button", { type: "submit" }, "Save and continue")));
+  show(progress(),
+    h("h1", { className: "query" }, "“" + cur.query + "”"),
+    !DEMO && !cur.found.tfidfReady && h("p", { className: "error" }, "Test mode: TF-IDF isn't connected yet, so one of these lists is random. Your answer is marked as a test."),
+    h("p", { className: "narrow" }, "Look through both lists, then pick the better one at the bottom of the page. The best match in each list is at the top."),
+    form);
+}
+
+function saveRound() {
+  const cur = state.current;
+  const [left, right] = cur.sides;
+  outbox.push({
+    id: cur.id,
+    participant: state.participant,
+    round: state.round + 1,
+    query_type: state.plan[state.round],
+    query: cur.query,
+    k: CONFIG.resultsPerList,
+    left_system: left,
+    right_system: right,
+    preference: cur.preference === "tie" ? "tie" : cur.preference === "left" ? left : right,
+    tfidf_results: cur.found.tfidf.map(g => g.appid),
+    sbert_results: cur.found.sbert.map(g => g.appid),
+    seconds: Math.round((Date.now() - cur.shownAt) / 1000),
+    saved_at: new Date().toISOString(),
+    demo: DEMO || CONFIG.dev || !cur.found.tfidfReady   // not blind or not real: never count it
+  });
+  store("outbox", outbox);
+  state.round++;
+  state.current = null;
+  state.draft = "";
+  send();
+  go(state.round < state.plan.length ? "query" : "done");
+}
+
+function done() {
+  const status = h("p", { role: "status" });
+  const actions = h("div", { className: "actions" });
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(outbox, null, 2)], { type: "application/json" }));
+    h("a", { href: url, download: "steam-study-answers.json" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const again = h("button", {
+    className: "quiet",
+    onclick: () => { if (DEMO) { outbox = []; store("outbox", outbox); } state = newSession(); go("intro"); }
+  }, "Start again as a new participant");
+  const update = async () => {
+    actions.replaceChildren();
+    if (DEMO) {
+      status.textContent = "This was a demo, so your answers were not sent. You can download them to see what the study records.";
+      actions.replaceChildren(h("button", { onclick: download }, "Download answers"), again);
+      return;
+    }
+    status.textContent = "Sending your answers…";
+    await send();
+    if (outbox.length) {
+      status.textContent = "Some answers could not be sent. They are saved in this browser. Check your connection and try again, or download them and pass the file to the study team.";
+      actions.replaceChildren(h("button", { onclick: update }, "Try again"), h("button", { className: "quiet", onclick: download }, "Download answers"));
+    } else {
+      status.textContent = "All your answers have been sent. You can close this page.";
+      actions.replaceChildren(again);
+    }
+  };
+  show(h("div", { className: "narrow" }, h("h1", {}, "Thank you for taking part"), status, actions));
+  update();
+}
+
+/* ---------- backend ---------- */
+async function post(path, body, ms) {
+  const res = await fetch(API + path, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(ms)
+  });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res;
+}
+let sending = null;
+function send() {
+  if (DEMO || !outbox.length) return Promise.resolve();
+  return sending ||= (async () => {
+    try {
+      while (outbox.length) {
+        await post("/results", outbox[0], 60000);
+        outbox.shift();
+        store("outbox", outbox);
+      }
+    } catch (err) { console.warn("Answers not sent yet:", err); }
+    finally { sending = null; }
+  })();
+}
+function cleanGames(list) {
+  if (!Array.isArray(list)) throw new Error("bad response");
+  return list.slice(0, CONFIG.resultsPerList).map(g => ({
+    appid: Number(g.appid),
+    name: String(g.name || "Untitled game"),
+    image: /^https:\/\//.test(g.image || "") ? g.image : "",
+    tags: (Array.isArray(g.tags) ? g.tags : String(g.tags || "").split(",")).map(t => String(t).trim()).filter(Boolean),
+    description: String(g.description || "").slice(0, 600)
+  }));
+}
+async function search(query) {
+  try {
+    const raw = DEMO ? await demoSearch() : await (await post("/search", { query, k: CONFIG.resultsPerList }, 150000)).json();
+    return { tfidf: cleanGames(raw.tfidf), sbert: cleanGames(raw.sbert), tfidfReady: raw.tfidf_ready === true };
+  } catch (err) {
+    console.error(err);
+    throw new Error("The search didn't work. Check your connection, then press Search again.");
+  }
+}
+async function demoSearch() {
+  await new Promise(r => setTimeout(r, 500));
+  const pick = () => DEMO_GAMES.map(g => [Math.random(), g]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  return { tfidf: pick(), sbert: pick() };
+}
+const DEMO_GAMES = [{"appid":496350,"name":"Supipara - Chapter 1 Spring Has Come!","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/496350/header.jpg?t=1780456606","tags":["Adventure","Anime","Visual Novel","Cute"],"description":"Springtime, April: when the cherry trees come into full bloom. The protagonist Yukinari Sanada has returned to his hometown in Kanagawa Prefecture, Kamakura City, for the first time in seven years, and is greeted by his older cousin Sakura Narumi (complete with maid outfit). He wanted to live in peace, but his life at the academy placed on the coastlands becomes bustling and brilliant while surrounded by a lineup of "},{"appid":1034400,"name":"Mystery Solitaire The Black Raven","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1034400/header.jpg?t=1687434115","tags":["Casual","Card Game","Solitaire","Puzzle","Hidden Object","2D"],"description":"Immerse yourself in the most beloved, mystical and entrancing world of Edgar Allan Poe's ''The Raven!'' This work reflected the image of the poet himself, his life and mysterious, gloomy and wonderful poetics. Explore 12 locations connected with Poe's life and work, and earn lots of cool trophies. Levels of varying complexity provide several hours of exciting gameplay every day, and special Golden Cards add an extra "},{"appid":1934300,"name":"Armored Brigade II","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1934300/header.jpg?t=1790784484","tags":["Simulation","Strategy","RTS","Wargame","Grand Strategy","Action RTS"],"description":"Building on the success of its acclaimed predecessor, Armored Brigade II elevates the wargaming experience by skillfully blending accessibility with tactical depthall within a new, more immersive 3D graphic landscape . This finely-tuned balance makes it an ideal choice for both newcomers and veterans of military wargames. Engage in a simulator that offers both pausable real-time and turn-based gameplay, where every d"},{"appid":1157670,"name":"Hepta Beats","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1157670/header.jpg?t=1620416344","tags":["Precision Platformer","Rhythm","Music","Difficult","Abstract","Side Scroller"],"description":"Hepta Beats is a 2D side-view platformer game in which the levels are controlled by the rhythm, predict adversities by following the rhythm to surpass the challenges. Predict the rhythm of the music to move forward Creative hand-crafted levels Die and try again Features 9 different levels with its own music Rhythm based gameplay Challenging levels Colorfur levels +9 harder levels to come(free DLC) Settings to change "},{"appid":1540330,"name":"MUMBA IV: Egypt Jewels","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1540330/header.jpg?t=1783615501","tags":["Casual","Action","Strategy","Puzzle","Match 3","Singleplayer"],"description":"WARRNING Don't show Your mom this game. You know what can happen... Think twice before clicking 'Read more'. End of message. INFORMATION ABOUT YOUR MISSION So, You clicked... You are a mom or You like the risk. In that case go to Egypt on an amazing adventure and explore all the ancient temples full of diamonds! If you're master (You are master!), you’ll get special bonuses, that'll help you in dangerous temples. The"},{"appid":1108640,"name":"OMNIMUS","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1108640/header.jpg?t=1789685501","tags":["Adventure","Indie","Visual Novel","Interactive Fiction","Sci-fi","Anime"],"description":"Omnimus is an interactive visual novel in an unusual setting (a mix of science fiction and fantasy) that allows players to directly influence the development of its plot. Most states did not survive the third world war. The borders between them were erased, and a unified form of government was established on the planet - corporatocracy, which put power over people in the hands of cold-blooded boards of directors of t"},{"appid":1025440,"name":"Fantasy General II","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1025440/header.jpg?t=1745952562","tags":["Strategy","Turn-Based Strategy","Fantasy","Turn-Based","Singleplayer","Turn-Based Combat"],"description":"Three hundred years have passed since the Shadow Wars have ravaged Keldonia and the world of Aer, and the struggles of the past have long since faded into legends. In the Highlands of Fareach, Clans of Barbarian warriors have eked out a living in the harsh northern climate, constantly feuding with each other and raiding the wealthier Borderland towns. Fed up with these constant attacks, the Borderland Clans called on"},{"appid":2113450,"name":"Forests, Fields and Fortresses","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2113450/header.jpg?t=1680682574","tags":["Casual","Strategy","Puzzle","City Builder","Tabletop","Board Game"],"description":"Forests, Fields and Fortresses is a mix of a puzzle and a board game in which you have to build your kingdom. Try on the role of a ruler, piece together your lands and ensure the prosperity of your people. Two game modes will be available to you, each with its own unique gameplay: Puzzle Mode . Manually created levels with a small number of pieces of territory. Your goal is to place them in such a way as to earn the "},{"appid":2922740,"name":"DogDogDog","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2922740/header.jpg?t=1761522090","tags":["Dog","Cute","Walking Simulator","Psychological Horror","Horror","Comedy"],"description":"'DogDogDog' is a horror adventure game set in modern times. ◆ Story Recently, you have been feeling like someone is stalking you. Every day, you feel anxious, sensing eyes and hearing noises all around you. Suddenly, you remember the pet dog you used to have. And then, you encounter a 'DOG'... Yet life goes on. ◆ Game Features - A walking simulator where various events occur as you walk. - Progress the story by exami"},{"appid":2517090,"name":"Challenge from the Black Cat","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2517090/header.jpg?t=1698964136","tags":["Action","Shooter","Puzzle","Puzzle-Platformer","Cute","Retro"],"description":"A block breaking game with a cat motif . The game is a simple, old-fashioned block breaking game with very simple controls, and can be played by people of all ages, from small children to adults! The player must hit the bells that appear on the field by using cat punches and special moves to hit them back! The speed of the bells increases as they bounce off the screen, making the game more difficult! There are 10 sta"},{"appid":328460,"name":"Redline","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/328460/header.jpg?t=1689356919","tags":["Action","Racing","Gore","Violent","FPS","Classic"],"description":"Join the Company! It's 2066 and the world is a different place. While the privileged insiders live in fertile domed cities, the rest of us fight for survival in the wastelands. Rival gangs battle for supremacy, turf control and valuable resources. In order for a young man to succeed he must make the right choices about his future. That's why you want to join the Company. It's on you, rookie. We think you've got the s"},{"appid":1607040,"name":"Evertried","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1607040/header.jpg?t=1783400964","tags":["Strategy","Rogue-like","Mystery Dungeon","Rogue-lite","Real Time Tactics","2D"],"description":"'Every Move Matters' In Evertried, the player’s actions dictate when enemy units move. In other words, everything moves after you. The game plays out as fast or methodical as you want, featuring a free-flowing turn-based action combat system. Alternating between moving, attacking, using your dash, skills and luring enemies into hazards is the key to success. You are the one that decides the pacing of Evertried. Learn"},{"appid":815170,"name":"Zombie World","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/815170/header.jpg?t=1613115585","tags":["Indie","Action","Adventure","RPG","VR"],"description":"Zombie world A dead city occupied by zombies, upgraded from a bare-handed to a well-equipped, Not only the thrill of shooting to you, combined with the major elements of today's popular games. Story mode: 1.First of all you will play a zombie walk in the zombie team waiting for the opportunity to find a weapon to destroy them in one fell swoop, Try to act like a zombie or you will find them and eat them. 2. Find jetp"},{"appid":688420,"name":"Bad North: Jotunn Edition","image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/688420/header.jpg?t=1792068496","tags":["Wargame","Vikings","Real Time Tactics","Tower Defense","Minimalist","Survival"],"description":"Position and relocate your troops to fend off the Vikings, who each have their own counters to the threats you pose. Pick your battles and plan your evacuations carefully! Lose a commander and they’re gone forever; lose everything, and it’s game over! You command the broad strokes of your defenses and monitor positioning — your soldiers do the rest, navigating and engaging intuitively in response to the situation at "}];
+
+if (DEMO) document.getElementById("banner").append(h("div", { className: "demo" }, "Demo: the results are random games and nothing is sent."));
+render();
+send();
+</script>
+</body>
+</html>
