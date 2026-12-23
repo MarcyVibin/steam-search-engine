@@ -11,7 +11,6 @@ from functools import lru_cache
 from pathlib import Path
 from nltk.stem import SnowballStemmer
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
-
 from build_index import DATA
 
 # the path of the TF-IDF index

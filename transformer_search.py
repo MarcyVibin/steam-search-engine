@@ -5,12 +5,16 @@
 
 import numpy as np
 import pandas as pd
+import threading
 from sentence_transformers import SentenceTransformer
 from functools import lru_cache
-
 from build_index import DATA, MODEL, WEIGHTS
 
+model = SentenceTransformer(MODEL)
+model_lock = threading.Lock()
+
 # runs only once
+# loads the index that was created by build_sbert
 @lru_cache(maxsize=1)
 def load_index():
     if not (DATA / "games.parquet").exists():
@@ -21,7 +25,7 @@ def load_index():
     if len(games) != len(embeddings):
         raise SystemExit("games.parquet and the vectors don't match - run build_index.py again.")
 
-    return games, embeddings, SentenceTransformer(MODEL)
+    return games, embeddings
 
 
 # Fuses the field vectors into one vector per game (weighted average)
@@ -35,9 +39,7 @@ def load_vectors(weights=WEIGHTS):
     return total / np.maximum(weight_used, 1e-9)
 
 
-# TODO: parallelizing?
 def build_sbert(games):
-    model = SentenceTransformer(MODEL)
     print(f"Encoding vectors on {model.device}")
 
     # split into fields, remove title from description
@@ -66,8 +68,9 @@ def build_sbert(games):
 
 
 def search_sbert(query, k=10):
-    games, embeddings, model = load_index()
-    q = model.encode_query(query, normalize_embeddings=True)
+    games, embeddings = load_index()
+    with model_lock:
+        q = model.encode_query(query, normalize_embeddings=True)
     scores = embeddings @ q  # weighted sum of the similarity of each field
     top = np.argsort(-scores)[:k]
     return games["AppID"].iloc[top].tolist()

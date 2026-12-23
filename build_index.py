@@ -15,18 +15,14 @@ import duckdb
 import os
 from huggingface_hub import snapshot_download
 
-MODEL = "sentence-transformers/multi-qa-mpnet-base-cos-v1"
-ROOT = Path(__file__).parent
-DATA = ROOT / "data"
-WEIGHTS = {"description": 0.7, "tags": 0.2, "genres": 0.1} # they dont have to add up to 1
-# TODO: brauchen wir die alle beim server? das hab ich mir nicht angeschaut
-COLUMNS = [
-    "AppID", "Name", "About the game", "Genres", "Tags", "Header image",
-    "Positive", "Negative", "Content descriptors"
-]
-
 # TODO: anpassen vor dem usertest oder soft constraint für popularity machen
 DL_LIMIT = 1000
+ROOT = Path(__file__).parent
+DATA = ROOT / "data"
+
+MODEL = "sentence-transformers/multi-qa-mpnet-base-cos-v1"
+WEIGHTS = {"description": 0.7, "tags": 0.2, "genres": 0.1} # they dont have to add up to 1, can be changed without rerunning build_index
+COLUMNS = ["AppID", "Name", "About the game", "Genres", "Tags", "Header image"]
 
 
 # Downloads the dataset once into data/raw, then picks the n top rows by "Peak CCU"

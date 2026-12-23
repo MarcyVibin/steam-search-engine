@@ -22,19 +22,35 @@ from build_index import DATA, ROOT, WEIGHTS
 from tfidf import get_engine, search_tfidf
 from transformer_search import load_index, search_sbert
 
-
-# tfidf and transformer must have the same game dict
-games, _, _ = load_index()
-if (get_engine().meta["AppID"].tolist() != games["AppID"].tolist()):
-    raise SystemExit("TF-IDF index and games.parquet dont match - run build_index.py")
-
-games_by_id = games.set_index("AppID", drop=False)
-print(f"{len(games)} games loaded. Field weights: {WEIGHTS}")
-
 ANSWERS = DATA / "answers.db"
-with closing(sqlite3.connect(ANSWERS)) as db, db:
-    db.execute("CREATE TABLE IF NOT EXISTS answers (id TEXT PRIMARY KEY, answer TEXT NOT NULL)")
 
+
+# Startup
+
+def startup():
+
+    # tfidf and transformer must have the same game dict
+    games, _ = load_index()
+    if (get_engine().meta["AppID"].tolist() != games["AppID"].tolist()):
+        raise SystemExit("TF-IDF index and games.parquet dont match - run build_index.py")
+
+    # create answers db
+    with closing(sqlite3.connect(ANSWERS)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS answers (id TEXT PRIMARY KEY, answer TEXT NOT NULL)")
+
+    print(f"{len(games)} games loaded. Field weights: {WEIGHTS}")
+    return games.set_index("AppID", drop=False)
+
+games_by_id = startup()
+
+app = FastAPI(title="Steam game search")
+# Lets the study page work when it is hosted on a different site than this server.
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+
+
+# Search
+
+Query = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
 
 def for_website(appids):
     return [
@@ -48,17 +64,16 @@ def for_website(appids):
         for _, game in games_by_id.loc[appids].iterrows()
     ]
 
-
-Query = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
-ShortText = Annotated[str, Field(max_length=64)]
-System = Literal["tfidf", "sbert"]
-GameList = Annotated[list[int], Field(max_length=40)]
-
-
 class SearchRequest(BaseModel):
     query: Query
     k: int = Field(default=5, ge=1, le=20)
 
+
+# Study answers
+
+ShortText = Annotated[str, Field(max_length=64)]
+System = Literal["tfidf", "sbert"]
+GameList = Annotated[list[int], Field(max_length=40)]
 
 class Answer(BaseModel):
     """One finished comparison in the study. Leave out rows with demo = true when evaluating."""
@@ -80,10 +95,7 @@ class Answer(BaseModel):
     demo: bool
 
 
-app = FastAPI(title="Steam game search")
-# Lets the study page work when it is hosted on a different site than this server.
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
-
+# Web API
 
 @app.get("/")
 def website():
