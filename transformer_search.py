@@ -22,8 +22,6 @@ def load_index():
 
     games = pd.read_parquet(DATA / "games.parquet")
     embeddings = load_vectors()
-    if len(games) != len(embeddings):
-        raise SystemExit("games.parquet and the vectors don't match - run build_index.py again.")
 
     return games, embeddings
 
@@ -59,11 +57,9 @@ def build_sbert(games):
         empty = np.array([not text.strip() for text in texts])
         vectors[empty] = 0
 
-        # save as file data/vectors_tags.npy
+        # save as files data/vectors_<field>.npy
         np.save(DATA / f"vectors_{field}.npy", vectors)
 
-    # save games
-    games.to_parquet(DATA / "games.parquet")
     print("Encoding vectors completed")
 
 
