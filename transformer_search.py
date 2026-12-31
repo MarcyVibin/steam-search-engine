@@ -10,7 +10,7 @@ from sentence_transformers import SentenceTransformer
 from functools import lru_cache
 from build_index import DATA, MODEL, WEIGHTS
 
-model = SentenceTransformer(MODEL)
+model = SentenceTransformer(MODEL, local_files_only=True)
 model_lock = threading.Lock()
 
 # runs only once
@@ -42,11 +42,12 @@ def build_sbert(games):
 
     # split into fields, remove title from description
     fields = {
+        "name": games["Name"].tolist(),
         "description": [
             text.replace(name, "This game") for name, text in zip(games["Name"], games["About the game"])
         ],
         "tags": games["Tags"].str.replace(",", ", ").tolist(),
-        "genres": games["Genres"].str.replace(",", ", ").tolist(),
+        "genres": games["Genres"].str.replace(",", ", ").tolist()
     }
 
     # encode 1 vector per field

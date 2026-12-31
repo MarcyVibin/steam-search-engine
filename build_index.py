@@ -25,7 +25,7 @@ ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 
 MODEL = "sentence-transformers/multi-qa-mpnet-base-cos-v1"
-WEIGHTS = {"description": 0.7, "tags": 0.2, "genres": 0.1} # they dont have to add up to 1, can be changed without rerunning build_index
+WEIGHTS = {"name": 0.3, "description": 0.6, "tags": 0.2, "genres": 0.1} # they dont have to add up to 1, can be changed without rerunning build_index
 COLUMNS = ["AppID", "Name", "About the game", "Genres", "Tags", "Header image"]
 
 

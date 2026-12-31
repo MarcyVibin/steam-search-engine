@@ -42,8 +42,8 @@ class SearchEngine:
     # partialy taken from https://www.geeksforgeeks.org/nlp/how-to-store-a-tfidfvectorizer-for-future-use-in-scikit-learn/
     @classmethod
     def train(cls, df):
-        # Combine "Name" and "About the game" into one document per game
-        docs = df["Name"].fillna("") + " " + df["About the game"].fillna("")
+        # Combine "Name", "About the game", "Tags" and "Genres" into one document per game
+        docs = df["Name"] + " " + df["About the game"] + " " + df["Tags"] + " " + df["Genres"]
 
         # sublinear_tf=True : tf weight = 1 + ln(tf)   (log normalization)
         # idf (smoothed) default : ln((1 + N) / (1 + df)) + 1
